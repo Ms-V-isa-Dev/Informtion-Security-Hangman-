@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InfoSec Hangman</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal: #00C9C8;
+    --teal-dark: #008F8E;
+    --teal-glow: rgba(0,201,200,0.25);
+    --gold: #F5C842;
+    --gold-dark: #C9971F;
+    --navy: #0B1A2E;
+    --navy-mid: #112440;
+    --navy-light: #1A3358;
+    --navy-card: #0E2040;
+    --white: #E8F4F8;
+    --red: #FF4D6D;
+    --green: #39D353;
+    --gray: #4A6080;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--navy);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 10% 20%, rgba(0,201,200,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(245,200,66,0.05) 0%, transparent 50%);
+  }
+
+  /* Grid lines background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,201,200,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,201,200,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--teal);
+    border: 1px solid var(--teal-dark);
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    background: rgba(0,201,200,0.06);
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(24px, 5vw, 42px);
+    font-weight: 900;
+    color: var(--white);
+    letter-spacing: 2px;
+    line-height: 1.1;
+  }
+
+  h1 span { color: var(--teal); }
+
+  .subtitle {
+    color: var(--gray);
+    font-size: 13px;
+    margin-top: 6px;
+    letter-spacing: 1px;
+  }
+
+  /* ── SCORE BAR ── */
+  .score-bar {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .score-pill {
+    background: var(--navy-card);
+    border: 1px solid var(--navy-light);
+    border-radius: 12px;
+    padding: 8px 20px;
+    text-align: center;
+    min-width: 100px;
+  }
+
+  .score-pill .label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gray);
+    text-transform: uppercase;
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  .score-pill .value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--teal);
+    line-height: 1.2;
+  }
+
+  .score-pill.gold .value { color: var(--gold); }
+  .score-pill.red .value  { color: var(--red); }
+
+  /* ── MAIN GAME LAYOUT ── */
+  .game-grid {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 640px) {
+    .game-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── GALLOWS PANEL ── */
+  .gallows-panel {
+    background: var(--navy-card);
+    border: 1px solid var(--navy-light);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .gallows-panel svg {
+    width: 200px;
+    height: 220px;
+  }
+
+  .lives-display {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .heart {
+    width: 18px;
+    height: 18px;
+    transition: all 0.3s;
+    filter: drop-shadow(0 0 4px rgba(255,77,109,0.6));
+  }
+
+  .heart.lost {
+    opacity: 0.2;
+    filter: none;
+  }
+
+  /* ── WORD PANEL ── */
+  .word-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .hint-box {
+    background: var(--navy-card);
+    border: 1px solid var(--teal-dark);
+    border-radius: 12px;
+    padding: 14px 18px;
+    border-left: 3px solid var(--teal);
+  }
+
+  .hint-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--teal);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .hint-text {
+    font-size: 14px;
+    color: var(--white);
+    line-height: 1.5;
+  }
+
+  /* Word display */
+  .word-display {
+    background: var(--navy-card);
+    border: 1px solid var(--navy-light);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .word-letters {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 60px;
+    align-items: flex-end;
+  }
+
+  .letter-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .letter-char {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 700;
+    color: var(--teal);
+    min-width: 28px;
+    text-align: center;
+    height: 36px;
+    line-height: 36px;
+    text-shadow: 0 0 12px rgba(0,201,200,0.6);
+    transition: all 0.3s;
+    transform: scale(0);
+  }
+
+  .letter-char.revealed { transform: scale(1); }
+  .letter-char.space-char { min-width: 16px; }
+
+  .letter-line {
+    width: 28px;
+    height: 2px;
+    background: var(--gray);
+    border-radius: 1px;
+  }
+
+  .letter-slot.space-slot .letter-line { background: transparent; }
+
+  /* ── KEYBOARD ── */
+  .keyboard-section {
+    background: var(--navy-card);
+    border: 1px solid var(--navy-light);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .keyboard-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--gray);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+
+  .keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .kb-row {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  .kb-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    border: 1px solid var(--navy-light);
+    background: var(--navy-mid);
+    color: var(--white);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kb-btn:hover:not(:disabled) {
+    background: var(--teal-dark);
+    border-color: var(--teal);
+    color: var(--navy);
+    box-shadow: 0 0 10px var(--teal-glow);
+    transform: translateY(-2px);
+  }
+
+  .kb-btn:disabled { cursor: default; }
+  .kb-btn.correct  { background: rgba(57,211,83,0.2);  border-color: var(--green); color: var(--green); }
+  .kb-btn.wrong    { background: rgba(255,77,109,0.1); border-color: rgba(255,77,109,0.3); color: rgba(255,77,109,0.4); }
+
+  /* ── STATUS MESSAGE ── */
+  .status-msg {
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(14px, 3vw, 20px);
+    font-weight: 700;
+    letter-spacing: 2px;
+    min-height: 30px;
+    transition: all 0.3s;
+  }
+
+  .status-msg.win  { color: var(--green);  text-shadow: 0 0 20px rgba(57,211,83,0.6); }
+  .status-msg.lose { color: var(--red);    text-shadow: 0 0 20px rgba(255,77,109,0.6); }
+
+  /* ── ANSWER REVEAL ── */
+  .answer-reveal {
+    text-align: center;
+    font-size: 13px;
+    color: var(--gold);
+    min-height: 20px;
+    font-style: italic;
+    transition: opacity 0.3s;
+  }
+
+  /* ── NEXT BUTTON ── */
+  .btn-next {
+    display: block;
+    margin: 0 auto;
+    padding: 12px 32px;
+    border-radius: 30px;
+    border: 2px solid var(--gold);
+    background: transparent;
+    color: var(--gold);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-next:hover {
+    background: var(--gold);
+    color: var(--navy);
+    box-shadow: 0 0 20px rgba(245,200,66,0.4);
+    transform: scale(1.04);
+  }
+
+  /* ── SPLASH SCREEN ── */
+  #splash {
+    position: fixed;
+    inset: 0;
+    background: var(--navy);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    text-align: center;
+    padding: 24px;
+    background-image:
+      radial-gradient(ellipse at 20% 30%, rgba(0,201,200,0.1) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 70%, rgba(245,200,66,0.07) 0%, transparent 50%);
+  }
+
+  #splash h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 900;
+    letter-spacing: 3px;
+  }
+
+  #splash h2 .t { color: var(--teal); }
+  #splash h2 .g { color: var(--gold); }
+
+  #splash p {
+    max-width: 420px;
+    color: var(--gray);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .btn-start {
+    padding: 14px 40px;
+    border-radius: 30px;
+    border: 2px solid var(--teal);
+    background: transparent;
+    color: var(--teal);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: all 0.25s;
+    margin-top: 8px;
+  }
+
+  .btn-start:hover {
+    background: var(--teal);
+    color: var(--navy);
+    box-shadow: 0 0 30px rgba(0,201,200,0.4);
+    transform: scale(1.05);
+  }
+
+  .splash-stats {
+    display: flex;
+    gap: 24px;
+    margin-top: 8px;
+  }
+
+  .splash-stat {
+    text-align: center;
+  }
+
+  .splash-stat .n {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--teal);
+  }
+
+  .splash-stat .l {
+    font-size: 11px;
+    color: var(--gray);
+    letter-spacing: 1px;
+  }
+
+  /* ── GAME OVER OVERLAY ── */
+  #game-over {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(11,26,46,0.9);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+    padding: 24px;
+  }
+
+  #game-over.show { display: flex; }
+
+  #game-over h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(24px, 5vw, 44px);
+    font-weight: 900;
+    letter-spacing: 3px;
+  }
+
+  .final-scores {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .final-pill {
+    background: var(--navy-card);
+    border: 1px solid var(--navy-light);
+    border-radius: 12px;
+    padding: 12px 24px;
+    text-align: center;
+  }
+
+  .final-pill .n {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+  }
+
+  .final-pill .l { font-size: 11px; color: var(--gray); letter-spacing: 1px; }
+
+  .progress-bar-wrap {
+    width: 100%;
+    background: var(--navy-light);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--gold));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+
+  .word-counter {
+    font-size: 12px;
+    color: var(--gray);
+    letter-spacing: 1px;
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  /* Shake animation */
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .shake { animation: shake 0.35s ease; }
+
+  @keyframes pop {
+    0% { transform: scale(0) rotate(-10deg); }
+    60% { transform: scale(1.2) rotate(3deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">
+  <div class="badge">Module 1 · Information Security</div>
+  <h2><span class="t">INFO</span><span class="g">SEC</span><br>HANGMAN</h2>
+  <p>Test your knowledge of information security terminology from the module. Guess each word before the agent is caught!</p>
+  <div class="splash-stats">
+    <div class="splash-stat"><div class="n">26</div><div class="l">Terms</div></div>
+    <div class="splash-stat"><div class="n">6</div><div class="l">Lives</div></div>
+    <div class="splash-stat"><div class="n">∞</div><div class="l">Learning</div></div>
+  </div>
+  <button class="btn-start" onclick="startGame()">▶ LAUNCH MISSION</button>
+</div>
+
+<!-- GAME OVER OVERLAY -->
+<div id="game-over">
+  <div class="badge">MISSION COMPLETE</div>
+  <h2 id="go-title" style="color:var(--teal)">DEBRIEFING</h2>
+  <div class="final-scores">
+    <div class="final-pill">
+      <div class="n" id="go-correct" style="color:var(--green)">0</div>
+      <div class="l">CRACKED</div>
+    </div>
+    <div class="final-pill">
+      <div class="n" id="go-wrong" style="color:var(--red)">0</div>
+      <div class="l">LOST</div>
+    </div>
+    <div class="final-pill">
+      <div class="n" id="go-pct" style="color:var(--gold)">0%</div>
+      <div class="l">ACCURACY</div>
+    </div>
+  </div>
+  <p id="go-msg" style="color:var(--gray);max-width:380px;font-size:14px;line-height:1.6"></p>
+  <button class="btn-start" onclick="restartGame()">↺ NEW MISSION</button>
+</div>
+
+<!-- MAIN GAME -->
+<div class="container">
+  <header>
+    <div class="badge">Module 1 · Information Security</div>
+    <h1>INFO<span>SEC</span> HANGMAN</h1>
+    <p class="subtitle">Guess the term before the agent is caught</p>
+  </header>
+
+  <!-- Score Bar -->
+  <div class="score-bar">
+    <div class="score-pill gold">
+      <div class="label">Cracked</div>
+      <div class="value" id="score-correct">0</div>
+    </div>
+    <div class="score-pill red">
+      <div class="label">Lost</div>
+      <div class="value" id="score-wrong">0</div>
+    </div>
+    <div class="score-pill">
+      <div class="label">Word</div>
+      <div class="value" id="score-word">1/14</div>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  <div style="margin-bottom:20px;">
+    <div class="word-counter" id="word-counter">WORD 1 OF 14</div>
+    <div style="height:8px"></div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Game Grid -->
+  <div class="game-grid">
+
+    <!-- Gallows -->
+    <div class="gallows-panel">
+      <svg id="gallows-svg" viewBox="0 0 200 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Structure -->
+        <line x1="20" y1="210" x2="180" y2="210" stroke="#1A3358" stroke-width="4" stroke-linecap="round"/>
+        <line x1="60" y1="210" x2="60" y2="20"   stroke="#1A3358" stroke-width="4" stroke-linecap="round"/>
+        <line x1="60" y1="20"  x2="130" y2="20"   stroke="#1A3358" stroke-width="4" stroke-linecap="round"/>
+        <line x1="130" y1="20" x2="130" y2="45"   stroke="#1A3358" stroke-width="4" stroke-linecap="round"/>
+        <!-- Rope (always visible) -->
+        <line id="g-rope" x1="130" y1="45" x2="130" y2="60" stroke="#4A6080" stroke-width="2" stroke-linecap="round" opacity="0"/>
+        <!-- Head -->
+        <circle id="g-head" cx="130" cy="72" r="14" stroke="#FF4D6D" stroke-width="2.5" opacity="0"/>
+        <!-- Body -->
+        <line id="g-body" x1="130" y1="86" x2="130" y2="130" stroke="#FF4D6D" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+        <!-- Left arm -->
+        <line id="g-larm" x1="130" y1="95" x2="108" y2="116" stroke="#FF4D6D" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+        <!-- Right arm -->
+        <line id="g-rarm" x1="130" y1="95" x2="152" y2="116" stroke="#FF4D6D" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+        <!-- Left leg -->
+        <line id="g-lleg" x1="130" y1="130" x2="108" y2="158" stroke="#FF4D6D" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+        <!-- Right leg -->
+        <line id="g-rleg" x1="130" y1="130" x2="152" y2="158" stroke="#FF4D6D" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+      </svg>
+
+      <!-- Lives -->
+      <div class="lives-display" id="lives-display"></div>
+
+      <!-- Status -->
+      <div class="status-msg" id="status-msg"></div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="word-panel">
+      <!-- Hint -->
+      <div class="hint-box">
+        <div class="hint-label">🔐 Intel Brief</div>
+        <div class="hint-text" id="hint-text">Loading…</div>
+      </div>
+
+      <!-- Word display -->
+      <div class="word-display">
+        <div class="word-letters" id="word-display"></div>
+      </div>
+
+      <!-- Answer reveal (shown on loss) -->
+      <div class="answer-reveal" id="answer-reveal"></div>
+
+      <!-- Keyboard -->
+      <div class="keyboard-section">
+        <div class="keyboard-label">Select a Letter</div>
+        <div class="keyboard" id="keyboard"></div>
+      </div>
+
+      <!-- Next word button -->
+      <div id="next-wrap" style="display:none">
+        <button class="btn-next" onclick="nextWord()">NEXT WORD ›</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const ALL_WORDS = [
+  { word: "CONFIDENTIALITY",  hint: "One of the CIA triad — ensures information is accessible only to those authorized to access it." },
+  { word: "INTEGRITY",        hint: "One of the CIA triad — ensures information is accurate and has not been improperly modified." },
+  { word: "AVAILABILITY",     hint: "One of the CIA triad — ensures authorized users can access information when needed." },
+  { word: "POLICY",           hint: "A formal document used alongside education and technology to protect information assets." },
+  { word: "HARDWARE",         hint: "A major physical component of information systems (think: the machine itself)." },
+  { word: "SOFTWARE",         hint: "A major component of information systems — the programs and applications running on the machine." },
+  { word: "PROCEDURES",       hint: "A major component of information systems — the documented steps people follow to accomplish tasks." },
+  { word: "NETWORKS",         hint: "A major component of information systems — the infrastructure connecting devices and users." },
+  { word: "CUSTODIAN",        hint: "This data role is responsible for the storage, maintenance, and protection of information." },
+  { word: "GRASSROOTS",       hint: "Another name for the bottom-up security approach, driven by individuals rather than upper management." },
+  { word: "TECHNOLOGY",       hint: "Used alongside policy and education to protect information assets." },
+  { word: "EDUCATION",        hint: "Used alongside policy and technology to protect information; also part of training and awareness programs." },
+  { word: "CULTURE",          hint: "Each organization has this — communities of interest are united by similar values and share common objectives within it." },
+  { word: "SECURITY",         hint: "Simply put: protection from danger. Organizations need multiple layers of this." },
+  { word: "AWARENESS",        hint: "Training and ___ programs are one of the key measures that implement the CIA triad protections." },
+  { word: "INFRASTRUCTURE",   hint: "The physical layer of an organization — buildings, hardware, cabling — that security must protect." },
+  { word: "MANAGEMENT",       hint: "Upper ___ drives the top-down approach to information security implementation." },
+  { word: "TRUSTEE",          hint: "This data role is appointed by the data owner to oversee the management of a particular set of information." },
+  { word: "OWNER",            hint: "This data role is responsible for the security and use of a particular set of information." },
+  { word: "PROTECTION",       hint: "The core purpose of information security — safeguarding assets from harm or unauthorized access." },
+  { word: "ASSETS",           hint: "Information ___ are what security policies, education, and technology are designed to protect." },
+  { word: "MISSION",          hint: "Data users support the ___ of the organization while performing their daily jobs." },
+  { word: "COMMUNICATIONS",   hint: "One of the organizational elements — alongside people, operations, and information — that security must protect." },
+  { word: "SCIENCE",          hint: "Information security has been described as both an art and a ___, with social dimensions too." },
+  { word: "DATA",             hint: "A major component of information systems; its control is divided among owners, custodians, trustees, and users." },
+  { word: "PEOPLE",           hint: "A major component of information systems — the human element that uses, manages, and protects it all." },
+];
+
+const BODY_PARTS = ['g-rope','g-head','g-body','g-larm','g-rarm','g-lleg','g-rleg'];
+const MAX_WRONG = BODY_PARTS.length;
+const HEART_SVG = `<svg class="heart" viewBox="0 0 24 24" fill="#FF4D6D"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.53L12 21.35z"/></svg>`;
+
+let words, wordIdx, wrongGuesses, guessedLetters, totalCorrect, totalWrong;
+
+function shuffle(arr) {
+  let a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startGame() {
+  document.getElementById('splash').style.display = 'none';
+  words = shuffle(ALL_WORDS);
+  wordIdx = 0;
+  totalCorrect = 0;
+  totalWrong = 0;
+  loadWord();
+}
+
+function restartGame() {
+  document.getElementById('game-over').classList.remove('show');
+  words = shuffle(ALL_WORDS);
+  wordIdx = 0;
+  totalCorrect = 0;
+  totalWrong = 0;
+  loadWord();
+}
+
+function loadWord() {
+  wrongGuesses = 0;
+  guessedLetters = new Set();
+
+  const entry = words[wordIdx];
+  document.getElementById('hint-text').textContent = entry.hint;
+  document.getElementById('status-msg').textContent = '';
+  document.getElementById('status-msg').className = 'status-msg';
+  document.getElementById('answer-reveal').textContent = '';
+  document.getElementById('next-wrap').style.display = 'none';
+
+  updateScoreBar();
+  renderWord();
+  renderKeyboard();
+  renderGallows();
+  renderLives();
+}
+
+function updateScoreBar() {
+  document.getElementById('score-correct').textContent = totalCorrect;
+  document.getElementById('score-wrong').textContent   = totalWrong;
+  document.getElementById('score-word').textContent    = `${wordIdx + 1}/${words.length}`;
+  document.getElementById('word-counter').textContent  = `WORD ${wordIdx + 1} OF ${words.length}`;
+  document.getElementById('progress-fill').style.width = `${(wordIdx / words.length) * 100}%`;
+}
+
+function renderWord() {
+  const word = words[wordIdx].word;
+  const container = document.getElementById('word-display');
+  container.innerHTML = '';
+  for (let ch of word) {
+    const slot = document.createElement('div');
+    if (ch === ' ') {
+      slot.className = 'letter-slot space-slot';
+      slot.innerHTML = '<div class="letter-char space-char"> </div><div class="letter-line"></div>';
+    } else {
+      const shown = guessedLetters.has(ch);
+      slot.className = 'letter-slot';
+      slot.innerHTML = `
+        <div class="letter-char${shown ? ' revealed' : ''}">${shown ? ch : ''}</div>
+        <div class="letter-line"></div>
+      `;
+    }
+    container.appendChild(slot);
+  }
+}
+
+function renderKeyboard() {
+  const rows = ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+  const kb = document.getElementById('keyboard');
+  kb.innerHTML = '';
+  rows.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'kb-row';
+    for (let ch of row) {
+      const btn = document.createElement('button');
+      btn.className = 'kb-btn';
+      btn.textContent = ch;
+      btn.id = `btn-${ch}`;
+      btn.addEventListener('click', () => guess(ch));
+      rowEl.appendChild(btn);
+    }
+    kb.appendChild(rowEl);
+  });
+}
+
+function renderGallows() {
+  BODY_PARTS.forEach((id, i) => {
+    document.getElementById(id).setAttribute('opacity', i < wrongGuesses ? '1' : '0');
+  });
+}
+
+function renderLives() {
+  const container = document.getElementById('lives-display');
+  container.innerHTML = '';
+  for (let i = 0; i < MAX_WRONG; i++) {
+    const h = document.createElement('div');
+    h.innerHTML = HEART_SVG;
+    const svg = h.querySelector('svg');
+    if (i >= MAX_WRONG - wrongGuesses) svg.classList.add('lost');
+    container.appendChild(h);
+  }
+}
+
+function guess(letter) {
+  if (guessedLetters.has(letter)) return;
+  guessedLetters.add(letter);
+
+  const word = words[wordIdx].word;
+  const btn = document.getElementById(`btn-${letter}`);
+  btn.disabled = true;
+
+  if (word.includes(letter)) {
+    btn.classList.add('correct');
+    renderWord();
+    // Check win
+    const allRevealed = [...word].filter(c => c !== ' ').every(c => guessedLetters.has(c));
+    if (allRevealed) {
+      totalCorrect++;
+      updateScoreBar();
+      const msg = document.getElementById('status-msg');
+      msg.textContent = '✓ ACCESS GRANTED';
+      msg.className = 'status-msg win';
+      disableKeyboard();
+      document.getElementById('next-wrap').style.display = 'block';
+    }
+  } else {
+    btn.classList.add('wrong');
+    wrongGuesses++;
+    renderGallows();
+    renderLives();
+
+    // Shake gallows
+    const g = document.querySelector('.gallows-panel');
+    g.classList.remove('shake');
+    void g.offsetWidth;
+    g.classList.add('shake');
+
+    if (wrongGuesses >= MAX_WRONG) {
+      totalWrong++;
+      updateScoreBar();
+      const msg = document.getElementById('status-msg');
+      msg.textContent = '✗ AGENT CAUGHT';
+      msg.className = 'status-msg lose';
+      document.getElementById('answer-reveal').textContent = `The word was: ${word}`;
+      disableKeyboard();
+      document.getElementById('next-wrap').style.display = 'block';
+    }
+  }
+}
+
+function disableKeyboard() {
+  document.querySelectorAll('.kb-btn').forEach(b => b.disabled = true);
+}
+
+function nextWord() {
+  wordIdx++;
+  if (wordIdx >= words.length) {
+    showGameOver();
+  } else {
+    loadWord();
+  }
+}
+
+function showGameOver() {
+  document.getElementById('progress-fill').style.width = '100%';
+  const pct = Math.round((totalCorrect / words.length) * 100);
+  document.getElementById('go-correct').textContent = totalCorrect;
+  document.getElementById('go-wrong').textContent   = totalWrong;
+  document.getElementById('go-pct').textContent     = pct + '%';
+
+  let msg, title;
+  if (pct === 100) {
+    title = '🔐 MASTER ANALYST';
+    msg = 'Perfect score! You have mastered every InfoSec term in this module. Exceptional work!';
+  } else if (pct >= 70) {
+    title = '🛡 SECURITY CLEARED';
+    msg = 'Strong performance! Review the terms you missed and you\'ll be at 100% in no time.';
+  } else if (pct >= 50) {
+    title = '⚠ NEEDS REVIEW';
+    msg = 'Halfway there! Revisit the module summary and try again — repetition builds mastery.';
+  } else {
+    title = '🔴 BREACH DETECTED';
+    msg = 'Keep studying! Read through the module summary carefully and give it another shot.';
+  }
+
+  document.getElementById('go-title').textContent = title;
+  document.getElementById('go-msg').textContent   = msg;
+  document.getElementById('game-over').classList.add('show');
+}
+
+// Keyboard shortcut support
+document.addEventListener('keydown', e => {
+  const letter = e.key.toUpperCase();
+  if (/^[A-Z]$/.test(letter)) {
+    const btn = document.getElementById(`btn-${letter}`);
+    if (btn && !btn.disabled) guess(letter);
+  }
+});
+</script>
+</body>
+</html>
